@@ -4,20 +4,19 @@
 
 #include "subsystems/EasySwerveModule.h"
 
-#include <frc/geometry/Rotation2d.h>
-
 #include "Configs.h"
 
 using namespace rev::spark;
 
 EasySwerveModule::EasySwerveModule(
+    const wpi::CANPort busCANId,
     const int drivingCANId,
     const int turningCANId,
     const double chassisAngularOffset,
     const bool drivingMotorOnBottom,
     const bool turningMotorOnBottom)
-    : m_drivingSpark{drivingCANId, SparkMax::MotorType::kBrushless},
-      m_turningSpark{turningCANId, SparkMax::MotorType::kBrushless},
+    : m_drivingSpark{busCANId, drivingCANId, SparkMax::MotorType::kBrushless},
+      m_turningSpark{busCANId, turningCANId, SparkMax::MotorType::kBrushless},
       m_drivingEncoder{m_drivingSpark.GetEncoder()},
       m_turningAbsoluteEncoder{m_turningSpark.GetAbsoluteEncoder()},
       m_drivingClosedLoopController{m_drivingSpark.GetClosedLoopController()},
@@ -39,43 +38,56 @@ EasySwerveModule::EasySwerveModule(
                              rev::PersistMode::kPersistParameters);
 
     m_chassisAngularOffset = chassisAngularOffset;
-    m_desiredState.angle =
-        frc::Rotation2d(units::radian_t{m_turningAbsoluteEncoder.GetPosition()});
+    m_desiredVelocity.angle = wpi::math::Rotation2d(GetTurningAngle());
     m_drivingEncoder.SetPosition(0);
 }
 
-frc::SwerveModuleState EasySwerveModule::GetState() const {
-  return {units::meters_per_second_t{m_drivingEncoder.GetVelocity()},
-          units::radian_t{m_turningAbsoluteEncoder.GetPosition() -
-                          m_chassisAngularOffset}};
+wpi::units::radian_t EasySwerveModule::GetTurningAngle() const {
+  return wpi::units::radian_t{m_turningAbsoluteEncoder.GetPosition().Get() *
+                              ModuleConstants::kTurningEncoderPositionFactor};
 }
 
-frc::SwerveModulePosition EasySwerveModule::GetPosition() const {
-  return {units::meter_t{m_drivingEncoder.GetPosition()},
-          units::radian_t{m_turningAbsoluteEncoder.GetPosition() -
-                          m_chassisAngularOffset}};
+wpi::math::SwerveModuleVelocity EasySwerveModule::GetVelocity() const {
+  return {wpi::units::meters_per_second_t{
+              m_drivingEncoder.GetVelocity().Get() *
+              ModuleConstants::kDrivingEncoderVelocityFactor},
+          GetTurningAngle() - wpi::units::radian_t{m_chassisAngularOffset}};
 }
 
-void EasySwerveModule::SetDesiredState(
-    const frc::SwerveModuleState& desiredState) {
-  // Apply chassis angular offset to the desired state.
-  frc::SwerveModuleState correctedDesiredState{};
-  correctedDesiredState.speed = desiredState.speed;
-  correctedDesiredState.angle =
-      desiredState.angle +
-      frc::Rotation2d(units::radian_t{m_chassisAngularOffset});
+wpi::math::SwerveModulePosition EasySwerveModule::GetPosition() const {
+  return {wpi::units::meter_t{m_drivingEncoder.GetPosition().Get() *
+                              ModuleConstants::kDrivingEncoderPositionFactor},
+          GetTurningAngle() - wpi::units::radian_t{m_chassisAngularOffset}};
+}
 
-  // Optimize the reference state to avoid spinning further than 90 degrees.
-  correctedDesiredState.Optimize(
-      frc::Rotation2d(units::radian_t{m_turningAbsoluteEncoder.GetPosition()}));
+void EasySwerveModule::SetDesiredVelocity(
+    const wpi::math::SwerveModuleVelocity& desiredVelocity) {
+  // Apply chassis angular offset to the desired velocity.
+  wpi::math::SwerveModuleVelocity correctedDesiredVelocity{};
+  correctedDesiredVelocity.velocity = desiredVelocity.velocity;
+  correctedDesiredVelocity.angle =
+      desiredVelocity.angle +
+      wpi::math::Rotation2d(wpi::units::radian_t{m_chassisAngularOffset});
 
+  wpi::math::Rotation2d encoderRotation{GetTurningAngle()};
+
+  // Optimize the desired velocity to avoid spinning further than 90 degrees,
+  // then scale velocity by cosine of angle error. This scales down movement
+  // perpendicular to the desired direction of travel that can occur when
+  // modules change directions. This results in smoother driving.
+  auto velocity =
+      correctedDesiredVelocity.Optimize(encoderRotation).CosineScale(encoderRotation);
+
+  // The SPARK closed loop runs in native units (RPM and rotations).
   m_drivingClosedLoopController.SetSetpoint(
-      (double)correctedDesiredState.speed, SparkMax::ControlType::kVelocity);
+      velocity.velocity.value() / ModuleConstants::kDrivingEncoderVelocityFactor,
+      SparkMax::ControlType::kVelocity);
   m_turningClosedLoopController.SetSetpoint(
-      correctedDesiredState.angle.Radians().value(),
+      velocity.angle.Radians().value() /
+          ModuleConstants::kTurningEncoderPositionFactor,
       SparkMax::ControlType::kPosition);
 
-  m_desiredState = desiredState;
+  m_desiredVelocity = desiredVelocity;
 }
 
 void EasySwerveModule::ResetEncoders() { m_drivingEncoder.SetPosition(0); }

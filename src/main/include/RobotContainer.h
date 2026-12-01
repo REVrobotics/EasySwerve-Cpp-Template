@@ -4,9 +4,11 @@
 
 #pragma once
 
-#include <frc/XboxController.h>
-#include <frc2/command/CommandPtr.h>
+#include <wpi/commands2/CommandPtr.hpp>
+#include <wpi/driverstation/NiDsXboxController.hpp>
+#include <wpi/units/time.hpp>
 
+#include "Constants.h"
 #include "subsystems/DriveSubsystem.h"
 
 /**
@@ -18,13 +20,18 @@
  */
 class RobotContainer {
  public:
-  RobotContainer();
+  RobotContainer() = delete;
 
-  frc2::CommandPtr GetAutonomousCommand();
+  explicit RobotContainer(wpi::units::second_t period);
+
+  wpi::cmd::CommandPtr GetAutonomousCommand();
 
  private:
      // The driver's controller
-     frc::XboxController m_driverController;
+     wpi::NiDsXboxController m_driverController{OIConstants::kDriverControllerPort};
+
+     // The robot's main loop period, used to discretize drive commands
+     const wpi::units::second_t m_period;
 
      // The robot's subsystems and commands are defined here...
 

@@ -4,14 +4,14 @@
 
 #include <numbers>
 
-#include <frc/trajectory/TrapezoidProfile.h>
+#include <wpi/hardware/bus/CANPort.hpp>
+#include <wpi/math/trajectory/TrapezoidProfile.hpp>
 
-#include <units/acceleration.h>
-#include <units/angular_acceleration.h>
-#include <units/angular_velocity.h>
-// #include <units/current.h>
-#include <units/length.h>
-// #include <units/velocity.h>
+#include <wpi/units/acceleration.hpp>
+#include <wpi/units/angular_acceleration.hpp>
+#include <wpi/units/angular_velocity.hpp>
+#include <wpi/units/length.hpp>
+#include <wpi/units/velocity.hpp>
 
 
 #pragma once
@@ -28,14 +28,14 @@
 namespace DriveConstants {
 // Driving Parameters - Note that these are not the maximum capable speeds of
 // the robot, rather the allowed maximum speeds
-constexpr units::meters_per_second_t kMaxSpeed = 4.8_mps;
-constexpr units::radians_per_second_t kMaxAngularSpeed{2 * std::numbers::pi};
+constexpr wpi::units::meters_per_second_t kMaxVelocity = 4.8_mps;
+constexpr wpi::units::radians_per_second_t kMaxAngularVelocity{2 * std::numbers::pi};
 
 // Chassis configuration
 // Distance between centers of right and left wheels on robot
-constexpr units::meter_t kTrackWidth = 22.5_in;
+constexpr wpi::units::meter_t kTrackWidth = 22.5_in;
 // Distance between centers of front and back wheels on robot
-constexpr units::meter_t kWheelBase = 23.0_in;
+constexpr wpi::units::meter_t kWheelBase = 23.0_in;
 
 // Angular offsets of the modules relative to the chassis in radians
 constexpr double kEasySwerveAngularOffsetCompensation = std::numbers::pi / 4;
@@ -56,6 +56,12 @@ constexpr bool kFrontLeftTurningMotorOnBottom = true;
 constexpr bool kRearLeftTurningMotorOnBottom = true;
 constexpr bool kFrontRightTurningMotorOnBottom = true;
 constexpr bool kRearRightTurningMotorOnBottom = true;
+
+// SPARK MAX CAN bus ports
+constexpr wpi::CANPort kFrontLeftBusId = wpi::CANPort::CAN_S0;
+constexpr wpi::CANPort kRearLeftBusId = wpi::CANPort::CAN_S0;
+constexpr wpi::CANPort kFrontRightBusId = wpi::CANPort::CAN_S0;
+constexpr wpi::CANPort kRearRightBusId = wpi::CANPort::CAN_S0;
 
 // SPARK MAX CAN IDs
 constexpr int kFrontLeftDrivingCanId = 9;
@@ -79,8 +85,8 @@ constexpr int kDrivingMotorPinionTeeth = 12;
 
 // Calculations required for driving motor conversion factors and feed forward
 constexpr double kDrivingMotorFreeSpeedRps = NeoMotorConstants::kFreeSpeed.value() / 60;
-constexpr units::meter_t kWheelDiameter = 4_in;
-constexpr units::meter_t kWheelCircumference = kWheelDiameter * std::numbers::pi;
+constexpr wpi::units::meter_t kWheelDiameter = 4_in;
+constexpr wpi::units::meter_t kWheelCircumference = kWheelDiameter * std::numbers::pi;
 // 45 teeth on the wheel's bevel gear, 30 teeth on the first-stage spur gear,
 // 15 teeth on the bevel pinion
 constexpr double kDrivingWheelBevelGearTeeth = 45.0;
@@ -92,20 +98,29 @@ constexpr double kDrivingMotorReduction =
 constexpr double kDriveWheelFreeSpeedRps =
     (kDrivingMotorFreeSpeedRps * kWheelCircumference.value()) /
     kDrivingMotorReduction;
+
+// SPARK encoders report native units (rotations and RPM), so these factors
+// convert them to mechanism units.
+constexpr double kDrivingEncoderPositionFactor =
+    kWheelCircumference.value() / kDrivingMotorReduction;  // meters per rotation
+constexpr double kDrivingEncoderVelocityFactor =
+    kDrivingEncoderPositionFactor / 60.0;  // meters per second per RPM
+constexpr double kTurningEncoderPositionFactor =
+    2 * std::numbers::pi;  // radians per rotation
 }  // namespace ModuleConstants
 
 namespace AutoConstants {
-constexpr auto kMaxSpeed = 3_mps;
+constexpr auto kMaxVelocity = 3_mps;
 constexpr auto kMaxAcceleration = 3_mps_sq;
-constexpr auto kMaxAngularSpeed = 3.142_rad_per_s;
+constexpr auto kMaxAngularVelocity = 3.142_rad_per_s;
 constexpr auto kMaxAngularAcceleration = 3.142_rad_per_s_sq;
 
 constexpr double kPXController = 1.0;
 constexpr double kPYController = 1.0;
 constexpr double kPThetaController = 1.0;
 
-constexpr frc::TrapezoidProfile<units::radians>::Constraints
-    kThetaControllerConstraints{ kMaxAngularSpeed, kMaxAngularAcceleration };
+constexpr wpi::math::TrapezoidProfile<wpi::units::radians>::Constraints
+    kThetaControllerConstraints{ kMaxAngularVelocity, kMaxAngularAcceleration };
 }  // namespace AutoConstants
 
 namespace OIConstants {

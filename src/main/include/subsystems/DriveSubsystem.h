@@ -4,16 +4,20 @@
 
 #pragma once
 
-#include <frc/ADIS16470_IMU.h>
-#include <frc/geometry/Pose2d.h>
-#include <frc/kinematics/SwerveDriveKinematics.h>
-#include <frc/kinematics/SwerveDriveOdometry.h>
-#include <frc2/command/SubsystemBase.h>
+#include <wpi/commands2/SubsystemBase.hpp>
+#include <wpi/hardware/imu/OnboardIMU.hpp>
+#include <wpi/math/geometry/Pose2d.hpp>
+#include <wpi/math/geometry/Translation2d.hpp>
+#include <wpi/math/kinematics/SwerveDriveKinematics.hpp>
+#include <wpi/math/kinematics/SwerveDriveOdometry.hpp>
+#include <wpi/math/kinematics/SwerveModuleVelocity.hpp>
+#include <wpi/units/time.hpp>
+#include <wpi/util/array.hpp>
 
 #include "Constants.h"
 #include "EasySwerveModule.h"
 
-class DriveSubsystem : public frc2::SubsystemBase {
+class DriveSubsystem : public wpi::cmd::SubsystemBase {
  public:
   DriveSubsystem();
 
@@ -25,19 +29,22 @@ class DriveSubsystem : public frc2::SubsystemBase {
   // Subsystem methods go here.
 
   /**
-   * Drives the robot at given x, y and theta speeds. Speeds range from [-1, 1]
-   * and the linear speeds have no effect on the angular speed.
+   * Drives the robot at given x, y and theta velocities. Velocities range from
+   * [-1, 1] and the linear velocities have no effect on the angular velocity.
    *
-   * @param xSpeed        Speed of the robot in the x direction
+   * @param xVelocity     Velocity of the robot in the x direction
    *                      (forward/backwards).
-   * @param ySpeed        Speed of the robot in the y direction (sideways).
+   * @param yVelocity     Velocity of the robot in the y direction (sideways).
    * @param rot           Angular rate of the robot.
-   * @param fieldRelative Whether the provided x and y speeds are relative to
-   *                      the field.
+   * @param fieldRelative Whether the provided x and y velocities are relative
+   *                      to the field.
+   * @param period        The duration of the timestep the velocities should be
+   *                      applied for.
    */
-  void Drive(units::meters_per_second_t xSpeed,
-             units::meters_per_second_t ySpeed, units::radians_per_second_t rot,
-             bool fieldRelative);
+  void Drive(wpi::units::meters_per_second_t xVelocity,
+             wpi::units::meters_per_second_t yVelocity,
+             wpi::units::radians_per_second_t rot, bool fieldRelative,
+             wpi::units::second_t period);
 
   /**
    * Sets the wheels into an X formation to prevent movement.
@@ -52,14 +59,15 @@ class DriveSubsystem : public frc2::SubsystemBase {
   /**
    * Sets the drive MotorControllers to a power from -1 to 1.
    */
-  void SetModuleStates(wpi::array<frc::SwerveModuleState, 4> desiredStates);
+  void SetModuleVelocities(
+      wpi::util::array<wpi::math::SwerveModuleVelocity, 4> desiredVelocities);
 
   /**
    * Returns the heading of the robot.
    *
    * @return the robot's heading in degrees, from 180 to 180
    */
-  units::degree_t GetHeading() const;
+  wpi::units::degree_t GetHeading();
 
   /**
    * Zeroes the heading of the robot.
@@ -78,24 +86,24 @@ class DriveSubsystem : public frc2::SubsystemBase {
    *
    * @return The pose.
    */
-  frc::Pose2d GetPose();
+  wpi::math::Pose2d GetPose();
 
   /**
    * Resets the odometry to the specified pose.
    *
    * @param pose The pose to which to set the odometry.
    */
-  void ResetOdometry(frc::Pose2d pose);
+  void ResetOdometry(const wpi::math::Pose2d& pose);
 
-  frc::SwerveDriveKinematics<4> kDriveKinematics{
-      frc::Translation2d{DriveConstants::kWheelBase / 2,
-                         DriveConstants::kTrackWidth / 2},
-      frc::Translation2d{DriveConstants::kWheelBase / 2,
-                         -DriveConstants::kTrackWidth / 2},
-      frc::Translation2d{-DriveConstants::kWheelBase / 2,
-                         DriveConstants::kTrackWidth / 2},
-      frc::Translation2d{-DriveConstants::kWheelBase / 2,
-                         -DriveConstants::kTrackWidth / 2}};
+  wpi::math::SwerveDriveKinematics<4> kDriveKinematics{
+      wpi::math::Translation2d{DriveConstants::kWheelBase / 2,
+                               DriveConstants::kTrackWidth / 2},
+      wpi::math::Translation2d{DriveConstants::kWheelBase / 2,
+                               -DriveConstants::kTrackWidth / 2},
+      wpi::math::Translation2d{-DriveConstants::kWheelBase / 2,
+                               DriveConstants::kTrackWidth / 2},
+      wpi::math::Translation2d{-DriveConstants::kWheelBase / 2,
+                               -DriveConstants::kTrackWidth / 2}};
 
  private:
   // Components (e.g. motor controllers and sensors) should generally be
@@ -107,9 +115,9 @@ class DriveSubsystem : public frc2::SubsystemBase {
   EasySwerveModule m_rearRight;
 
   // The gyro sensor
-  frc::ADIS16470_IMU m_gyro;
+  wpi::OnboardIMU m_gyro{wpi::OnboardIMU::MountOrientation::FLAT};
 
   // Odometry class for tracking robot pose
   // 4 defines the number of modules
-  frc::SwerveDriveOdometry<4> m_odometry;
+  wpi::math::SwerveDriveOdometry<4> m_odometry;
 };
