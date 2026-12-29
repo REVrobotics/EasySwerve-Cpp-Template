@@ -40,7 +40,7 @@ RobotContainer::RobotContainer(wpi::units::second_t period) : m_period{period} {
  * Use this method to define your button->command mappings.
  */
 void RobotContainer::ConfigureBindings() {
-    wpi::cmd::JoystickButton(&m_driverController, wpi::NiDsXboxController::Button::RIGHT_BUMPER)
+    wpi::cmd::JoystickButton(&m_driverController, static_cast<int>(wpi::XboxController::Button::RIGHT_BUMPER))
         .WhileTrue(new wpi::cmd::RunCommand([this] { m_drive.SetX(); }, { &m_drive }));
 }
 

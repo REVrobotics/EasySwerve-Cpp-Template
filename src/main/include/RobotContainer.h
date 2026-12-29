@@ -5,7 +5,7 @@
 #pragma once
 
 #include <wpi/commands2/CommandPtr.hpp>
-#include <wpi/driverstation/NiDsXboxController.hpp>
+#include <wpi/driverstation/XboxController.hpp>
 #include <wpi/units/time.hpp>
 
 #include "Constants.h"
@@ -28,7 +28,7 @@ class RobotContainer {
 
  private:
      // The driver's controller
-     wpi::NiDsXboxController m_driverController{OIConstants::kDriverControllerPort};
+     wpi::XboxController m_driverController{OIConstants::kDriverControllerPort};
 
      // The robot's main loop period, used to discretize drive commands
      const wpi::units::second_t m_period;
